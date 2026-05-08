@@ -11,10 +11,10 @@ mcp_simple/
 ├── plan.md               # Yol haritası ve adımlar (Bu dosya)
 ├── readme.md             # Eğitim rehberi ve detaylı anlatımlar
 └── src/
-    ├── protocol.py       # JSON-RPC 2.0 mesaj şablonları
-    ├── server.py         # İlk simülasyon sunucusu
-    ├── simulation.py     # Simülasyon çalıştırma scripti
-    └── PrimitiveMCP.py   # Adım 2 ve 3'ün uygulandığı asıl sunucu sınıfı
+    ├── protocol.py       # JSON-RPC 2.0 mesaj şablonları ve hata kodları
+    ├── server.py         # Sınıf yapısında simülasyon sunucusu (Adım 4 uyumlu)
+    ├── simulation.py     # Simülasyon çalıştırma scripti (Kilit ve El sıkışma testli)
+    └── PrimitiveMCP.py   # Adım 2, 3 ve 4'ün uygulandığı asıl sunucu sınıfı
 ```
 
 ---
@@ -34,9 +34,8 @@ mcp_simple/
 
 ### Bölüm 2: Yaşam Döngüsü ve Yetenekler (Lifecycle & Capabilities)
 
-* **Adım 4: "Initialization" (El Sıkışma) Evresi**
-  * İstemciden gelen `initialize` isteğini karşılama.
-  * Sunucumuzun yeteneklerini (Hangi özellikleri destekliyoruz? Tools? Resources?) belirten protokol sözleşmesini (handshake) geri döndürme.
+* **[Tamamlandı] Adım 4: "Initialization" (El Sıkışma) Evresi**
+  * *Başarılanlar: `initialize` isteği karşılandı, sunucu yetenekleri dönüldü ve el sıkışma bitene kadar diğer istekleri reddeden güvenlik kilidi eklendi.*
 
 * **Adım 5: "Ping" ve Canlılık Kontrolü**
   * Bağlantının kopmadığından emin olmak için `ping` isteklerine cevap veren basit router mekanizmasının eklenmesi.

@@ -19,8 +19,11 @@ INVALID_PARAMS = -32602
 
 class PrimitiveMCP:
     
-    def __init__(self, name="MyFirstMCP"):
+    def __init__(self, name="MyFirstMCP", version="1.0.0"):
         self.name = name
+        self.version = version
+        # GÜVENLİK KİLİDİ: El sıkışma bitmeden isteklere cevap verme!
+        self.is_initialized = False
 
     def run(self):
         """Sunucunun ana yaşam döngüsü. Standart girdiyi sürekli dinler."""
@@ -91,16 +94,22 @@ class PrimitiveMCP:
 
     def _handle_request(self, msg_id, method, params):
         """Cevap bekleyen istekleri (Requests) işler."""
-        # TODO: Adım 4'te buraya "initialize" desteğini ekleyeceğiz.
         
-        # Şimdilik desteklemediğimiz her metoda standart hata dönüyoruz.
+        # 1. El sıkışma isteği
+        if method == "initialize":
+            self._handle_initialize(msg_id, params)
+            return
+
+        # 2. El sıkışma bitmeden başka bir fonksiyon çağrılmaya çalışılıyorsa reddet!
+        if not self.is_initialized:
+            logging.error(f"Güvenlik Kilidi: '{method}' isteği reddedildi. Sunucu initialize edilmedi!")
+            self._send_error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
+            return
+
+        # 3. Şimdilik başka bir metot desteklemiyoruz
         self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
 
-    def _handle_notification(self, method, params):
-        """Cevap beklenmeyen bildirimleri (Notifications) işler."""
-        # Protokol gereği bildirimlere cevap dönülmez, hata fırlatılmaz.
-        # Örneğin: Model bize "initialized" bildirimini gönderecek.
-        pass
+
 
     def _send_error(self, msg_id, code, message):
         """İstemciye JSON-RPC standartlarında hata döndürür."""
@@ -113,6 +122,45 @@ class PrimitiveMCP:
             }
         }
         self.send_message(error_response)
+        
+    def _handle_initialize(self, msg_id, params):
+        """İstemciye (Modele) sunucunun kimliğini ve yeteneklerini döner."""
+        logging.info("İstemci el sıkışma (initialize) başlattı.")
+        
+        # Protokolün bizden beklediği spesifik 'result' objesi
+        response_result = {
+            "protocolVersion": "2024-11-05", # MCP'nin güncel versiyonu
+            "capabilities": {
+                # Şimdilik buralar boş. Adım 6 ve 7'de içini dolduracağız!
+                "tools": {},     
+                "resources": {}
+            },
+            "serverInfo": {
+                "name": self.name,
+                "version": self.version
+            }
+        }
+        
+        # Başarılı JSON-RPC Yanıtını (Response) hazırlayıp yolluyoruz
+        response = {
+            "jsonrpc": "2.0",
+            "id": msg_id, # İstemcinin yolladığı ID ile aynı olmalı ki cevabın kime ait olduğunu bilsin
+            "result": response_result
+        }
+        
+        self.send_message(response)
+        self.is_initialized = True
+        logging.info("El sıkışma tamamlandı. Sunucu artık komut almaya hazır!")
+
+    def _handle_notification(self, method, params):
+        """Cevap beklenmeyen bildirimleri işler."""
+        # İstemci 'initialize' cevabını aldıktan sonra bize "tamamdır anlaştık" 
+        # manasında bir 'notifications/initialized' mesajı atar.
+        if method == "notifications/initialized":
+            logging.info("İstemci, sunucunun el sıkışmasını onayladı.")
+        else:
+            logging.info(f"Bilinmeyen bildirim alındı: {method}")
+
 
 if __name__ == "__main__":
     server = PrimitiveMCP()

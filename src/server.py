@@ -8,71 +8,101 @@ from protocol import (
     METHOD_NOT_FOUND
 )
 
-# ALTIN KURAL: Sunucu içindeki tüm logları stderr'e yönlendiriyoruz.
-# Böylece stdout sadece saf JSON-RPC mesajları için temiz kalır.
+# ALTIN KURAL: Tüm logları stderr'e yönlendiriyoruz.
 logging.basicConfig(
     level=logging.INFO,
     stream=sys.stderr,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 
-def handle_request(raw_message: str) -> str:
+class MCPServer:
     """
-    [ADIM 3: TRAFİK POLİSİ / ROUTER]
-    Gelen ham metni alır, doğrular ve ilgili yere yönlendirir.
+    [ADIM 4: YAŞAM DÖNGÜSİ - INITIALIZATION]
+    Sunucu mantığını ve durumunu (state) yöneten sınıf.
     """
-    try:
-        # 1. Aşama: Ayrıştırma (Parsing)
-        # Gelen string'i JSON objesine çeviriyoruz.
-        message = json.loads(raw_message)
+    def __init__(self, name="mcp-simple-server", version="0.1.0"):
+        self.name = name
+        self.version = version
         
-    except json.JSONDecodeError:
-        logging.error("Parse Error: Gelen veri geçerli bir JSON değil.")
-        return JSONRPCMessage.error(None, PARSE_ERROR, "Parse error: Geçersiz JSON formatı.")
+        # [GÜVENLİK KİLİDİ]
+        # Protokol gereği, istemci initialize etmeden hiçbir işlem yapılamaz!
+        self.is_initialized = False
 
-    # 2. Aşama: Doğrulama (Validation)
-    # JSON-RPC 2.0 standardına uygun mu?
-    if message.get("jsonrpc") != "2.0":
-        logging.error("Invalid Request: 'jsonrpc' versiyonu '2.0' olmalı.")
-        return JSONRPCMessage.error(None, INVALID_REQUEST, "Invalid Request: Sadece JSON-RPC 2.0 desteklenir.")
+    def handle_message(self, raw_message: str) -> str:
+        """Gelen ham mesajı işler (Trafik Polisi)."""
+        try:
+            message = json.loads(raw_message)
+        except json.JSONDecodeError:
+            logging.error("Parse Error: Gelen veri geçerli bir JSON değil.")
+            return JSONRPCMessage.error(None, PARSE_ERROR, "Parse error")
+
+        if message.get("jsonrpc") != "2.0":
+            return JSONRPCMessage.error(message.get("id"), INVALID_REQUEST, "Invalid Request")
+            
+        method = message.get("method")
+        msg_id = message.get("id")
+        params = message.get("params", {})
+
+        if not method:
+            return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Method alanı eksik.")
+
+        # Yönlendirme
+        if msg_id is not None:
+            return self._handle_request(msg_id, method, params)
+        else:
+            self._handle_notification(method, params)
+            return "" # Bildirimlere cevap dönülmez
+
+    def _handle_request(self, msg_id: int, method: str, params: dict) -> str:
+        """İstekleri işler."""
         
-    message_id = message.get("id")
-    method = message.get("method")
-    
-    if not method:
-        logging.error("Invalid Request: 'method' alanı eksik.")
-        return JSONRPCMessage.error(message_id, INVALID_REQUEST, "Method alanı eksik.")
+        # 1. KURAL: El sıkışma isteği gelirse işle
+        if method == "initialize":
+            return self._handle_initialize(msg_id, params)
+            
+        # 2. KURAL: El sıkışma bitmeden başka istek gelirse REDDET!
+        if not self.is_initialized:
+            logging.error(f"Güvenlik Kilidi: '{method}' isteği reddedildi. Sunucu initialize edilmedi!")
+            return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
 
-    # 3. Aşama: Yönlendirme (Routing - Trafik Polisi)
-    # Mesajın ID'si var mı?
-    if message_id is not None:
-        # ID VARSA: Bu bir REQUEST'tir (Model cevap bekliyor).
-        logging.info(f"🚨 [ROUTER] İstek (Request) yönlendiriliyor -> Metot: {method}, ID: {message_id}")
-        return _handle_real_request(message_id, method, message.get("params", {}))
-    else:
-        # ID YOKSA: Bu bir NOTIFICATION'dır (Model sadece bilgi veriyor).
-        logging.info(f"📢 [ROUTER] Bildirim (Notification) yakalandı -> Metot: {method}")
-        _handle_real_notification(method, message.get("params", {}))
-        return "" # Bildirimlere cevap dönülmez!
+        # 3. KURAL: Diğer metodlar
+        if method == "ping":
+            return JSONRPCMessage.response(msg_id, "pong")
+        else:
+            logging.warning(f"Metot bulunamadı: {method}")
+            return JSONRPCMessage.error(msg_id, METHOD_NOT_FOUND, f"Method not found: {method}")
 
-def _handle_real_request(msg_id: int, method: str, params: dict) -> str:
-    """İstekleri işleyen alt birim."""
-    # Simüle edilmiş metodlar
-    if method == "ping":
-        return JSONRPCMessage.response(msg_id, "pong")
-    elif method == "initialize":
-        return JSONRPCMessage.response(msg_id, {
+    def _handle_initialize(self, msg_id: int, params: dict) -> str:
+        """El sıkışma isteğine cevap üretir."""
+        logging.info("İstemci el sıkışma (initialize) başlattı.")
+        
+        # Sunucunun kimliği ve yetenekleri
+        result = {
             "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}, "resources": {}},
-            "serverInfo": {"name": "mcp-simple-server", "version": "0.1.0"}
-        })
-    else:
-        logging.warning(f"Metot bulunamadı: {method}")
-        return JSONRPCMessage.error(msg_id, METHOD_NOT_FOUND, f"Method not found: {method}")
+            "capabilities": {
+                "tools": {},
+                "resources": {}
+            },
+            "serverInfo": {
+                "name": self.name,
+                "version": self.version
+            }
+        }
+        
+        # Durumu güncelle: Artık initialize edildik!
+        self.is_initialized = True
+        logging.info("El sıkışma tamamlandı. Sunucu artık komut almaya hazır!")
+        
+        return JSONRPCMessage.response(msg_id, result)
 
-def _handle_real_notification(method: str, params: dict):
-    """Bildirimleri işleyen alt birim."""
-    if method == "notifications/initialized":
-        logging.info("Model el sıkışmayı tamamladığını bildirdi.")
-    else:
-        logging.info(f"Bilinmeyen bildirim: {method}")
+    def _handle_notification(self, method: str, params: dict):
+        """Bildirimleri işler."""
+        if method == "notifications/initialized":
+            logging.info("İstemci, sunucunun el sıkışmasını onayladı. Artık tam anlamıyla bağlıyız.")
+        else:
+            logging.info(f"Bildirim alındı: {method}")
+
+# Simülasyon için handle_request fonksiyonunu dışarıya açıyoruz
+_server_instance = MCPServer()
+def handle_request(raw_message: str) -> str:
+    return _server_instance.handle_message(raw_message)

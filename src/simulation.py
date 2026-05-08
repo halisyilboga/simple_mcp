@@ -2,31 +2,31 @@ from server import handle_request
 from protocol import JSONRPCMessage
 
 def run_simulation():
-    print("--- 🚨 MCP Sunucu Simülasyonu (Adım 3: Trafik Polisi) ---")
+    print("--- 🚨 MCP Sunucu Simülasyonu (Adım 4: El Sıkışma & Güvenlik Kilidi) ---")
     
-    # 1. İstek (Request) Örneği: ID içerir, cevap dönülmelidir.
-    init_request = JSONRPCMessage.request(1, "initialize", {"clientInfo": {"name": "mock-client"}})
-    print(f"\n📥 [İSTEK GELİYOR] -> {init_request}")
+    # 1. Güvenlik Kilidi Testi: Initialize edilmeden ping atalım
+    ping_request = JSONRPCMessage.request(1, "ping")
+    print(f"\n📥 [KİLİT TESTİ - ÖNCEDEN PİNG] -> {ping_request}")
+    response = handle_request(ping_request)
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Hata dönmeli)")
+    
+    # 2. El Sıkışma (Initialize) İsteği
+    init_request = JSONRPCMessage.request(2, "initialize", {"clientInfo": {"name": "mock-client"}})
+    print(f"\n📥 [EL SIKIŞMA BAŞLIYOR] -> {init_request}")
     response = handle_request(init_request)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Başarılı dönmeli)")
     
-    # 2. Bildirim (Notification) Örneği: ID içermez, cevap dönülmez!
+    # 3. Onay Bildirimi (notifications/initialized)
     notification = JSONRPCMessage.notification("notifications/initialized")
-    print(f"\n📥 [BİLDİRİM GELİYOR] -> {notification}")
+    print(f"\n📥 [ONAY BİLDİRİMİ] -> {notification}")
     response = handle_request(notification)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Boş olmalı çünkü bildirim)")
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Boş olmalı)")
     
-    # 3. Hata Senaryosu 1: Bilinmeyen Metot
-    unknown_request = JSONRPCMessage.request(2, "bilinmeyen_metot")
-    print(f"\n📥 [HATA SENARYOSU - BİLİNMEYEN METOT] -> {unknown_request}")
-    response = handle_request(unknown_request)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
-    
-    # 4. Hata Senaryosu 2: Geçersiz JSON
-    invalid_json = '{"jsonrpc": "2.0", "method": "test", "id": 3' # Süslü parantez eksik
-    print(f"\n📥 [HATA SENARYOSU - GEÇERSİZ JSON] -> {invalid_json}")
-    response = handle_request(invalid_json)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
+    # 4. Başarılı İşlem: Initialize edildikten sonra ping atalım
+    ping_request2 = JSONRPCMessage.request(3, "ping")
+    print(f"\n📥 [İŞLEM TESTİ - SONRADAN PİNG] -> {ping_request2}")
+    response = handle_request(ping_request2)
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Başarılı dönmeli)")
 
 if __name__ == "__main__":
     run_simulation()
