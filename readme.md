@@ -4,7 +4,7 @@ Bu proje, Model Context Protocol (MCP) mantığını en temel seviyede kavramak 
 
 ---
 
-## 🎓 Öğrenci Perspektifi: Bu Eğitimi Nasıl Takip Etmelisiniz?
+## 🎓 Bu Projeyi Nasıl Takip Etmelisiniz?
 
 Bu eğitimde sıfırdan bir MCP sunucusu inşa ediyoruz. Her adımda yeni bir kavram öğrenip bunu koda döküyoruz. Eğitimi takip ederken şu kurallara ve yöntemlere dikkat etmelisiniz:
 
@@ -100,7 +100,7 @@ git tag step_1
 *(Eğer tag'lerin listesini görmek istersen terminale sadece `git tag` yazabilirsin).*
 
 ### 3. Gelecekte Bu Tag'e Nasıl Geri Döneceksin (Zaman Yolculuğu):
-Diyelim ki 5. adıma geldin ama öğrencilerine 1. adımın kodunu göstermek istiyorsun. Şu komutu yazman yeterli:
+Diyelim ki 5. adıma geldiniz ama 1. adımın kodunu incelemek istiyorsunuz. Şu komutu yazmanız yeterli:
 ```bash
 git checkout step_1
 ```
@@ -139,7 +139,7 @@ Adım 7'de, sunucumuzun dışarıya açtığı fonksiyonları (Tools) nasıl kay
 
 Bu sayede istemci (ve LLM), hangi araçları hangi parametrelerle çağırabileceğini öğrenmiş olur.
 
-### 💡 Eğitmen Notları ve Mimari Bakış
+### 💡 Mimari Bakış ve Kritik Detaylar
 
 Bir önceki adımda konuştuğumuz "Discovery (Keşif)" işlemi burada tam anlamıyla vücut buluyor.
 Client `tools/list` isteği attığında, az önce kaydettiğimiz JSON şemasını alacak ve içerideki LLM'e şunu fısıldayacak:
@@ -148,6 +148,28 @@ Client `tools/list` isteği attığında, az önce kaydettiğimiz JSON şemasın
 İşte **Prompt Engineering**'in yerini **"Agentic Engineering"**in aldığı nokta burasıdır. Modeli eğitmeye veya devasa veriler yüklemeye gerek yoktur; ona sadece doğru şemalarla tanımlanmış araçlar vermek yeterlidir.
 
 Araçlarımızı vitrine dizdik (List). Müşteri (LLM) vitrinden aracı seçip "Bunu çalıştır ve sonucu bana ver!" dediğinde ise **Adım 8: Tools Çalıştırma (Execution)** evresine geçmiş olacağız.
+
+---
+
+---
+
+## ⚙️ Bölüm 5: Tools Çalıştırma (Execution) ve "Self-Healing"
+
+Adım 8'de, modelin seçtiği aracı (Tool) çalıştırma ve sonucunu döndürme mantığını işledik. Burada çok kritik bir mimari kural vardır:
+
+### 💡 Kritik Mimari Detaylar
+
+Bu kısmı incelerken şu noktaya büyük bir yıldız koymalısınız:
+
+> **"Neden fonksiyon çöktüğünde (Exception) JSON-RPC hatası fırlatmadık da, `isError: true` içeren başarılı bir mesaj döndük?"**
+
+Bu, **Agent (Ajan) mimarisinin kalbidir!**
+
+Eğer JSON-RPC hata kodu (örn: `-32603 Internal Error`) atarsan, aradaki "İstemci (Client)" program (örn: Claude Desktop) çöker veya işlemi tamamen keser. LLM ne olduğunu bilemez.
+
+Ama MCP protokolü der ki: Eğer tool çalışırken bir hata olursa, bunu bir protokol hatası gibi değil, **"Aracın çıktısı bir hata mesajıdır"** şeklinde normale döndür ve `isError: true` bayrağını çek.
+
+Böylece LLM şu metni okur: *"Çalıştırma hatası: Division by zero"*. Model bunu görünce der ki: *"Aaa, demek ki sıfıra bölme hatası yaptım, dur parametreyi değiştirip aracı tekrar çağırayım."* (Yani kendi kendini onarır / **Self-Healing**).
 
 ---
 

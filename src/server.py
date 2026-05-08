@@ -21,26 +21,11 @@ class MCPServer:
         self.name = name
         self.version = version
         self.is_initialized = False
-
-        # [ADIM 6: RESOURCES]
-        self.resources = {
-            "file://system/config.json": {
-                "name": "Sistem Konfigürasyonu",
-                "description": "Veritabanı ve API ayarları",
-                "text": '{"db_host": "localhost", "timeout": 30}'
-            }
-        }
-        
-        # [ADIM 7: TOOLS KAYIT SÖZLÜĞÜ]
-        # Kaydedilen araçları burada saklayacağız.
+        self.resources = {}
         self.tools = {}
 
-    # SDK Kullanıcıları için Metot
     def register_tool(self, name: str, description: str, input_schema: dict, handler_func):
-        """
-        [ADIM 7: ARAÇ KAYIT MEKANİZMASI]
-        Dışarıdan bir fonksiyonu sunucuya kaydeder.
-        """
+        """Dışarıdan bir fonksiyonu sunucuya kaydeder."""
         self.tools[name] = {
             "name": name,
             "description": description,
@@ -91,12 +76,12 @@ class MCPServer:
         elif method == "resources/list":
             return self._handle_resources_list(msg_id)
             
-        elif method == "resources/read":
-            return self._handle_resources_read(msg_id, params)
-            
-        # --- [ADIM 7: TOOLS LISTELEME] ---
         elif method == "tools/list":
             return self._handle_tools_list(msg_id)
+            
+        # --- [ADIM 8: TOOLS ÇALIŞTIRMA] ---
+        elif method == "tools/call":
+            return self._handle_tools_call(msg_id, params)
         # ----------------------------------
         
         else:
@@ -109,10 +94,7 @@ class MCPServer:
         
         result = {
             "protocolVersion": "2024-11-05",
-            "capabilities": {
-                "tools": {},
-                "resources": {}
-            },
+            "capabilities": {"tools": {}, "resources": {}},
             "serverInfo": {"name": self.name, "version": self.version}
         }
         
@@ -122,37 +104,12 @@ class MCPServer:
         return JSONRPCMessage.response(msg_id, result)
 
     def _handle_ping(self, msg_id: int) -> str:
-        logging.info(f"Ping isteği alındı. ID: {msg_id}")
         return JSONRPCMessage.response(msg_id, {})
 
     def _handle_resources_list(self, msg_id: int) -> str:
-        resources_list = []
-        for uri, data in self.resources.items():
-            resources_list.append({
-                "uri": uri,
-                "name": data["name"],
-                "description": data.get("description", "")
-            })
-        return JSONRPCMessage.response(msg_id, {"resources": resources_list})
-
-    def _handle_resources_read(self, msg_id: int, params: dict) -> str:
-        uri = params.get("uri")
-        if uri in self.resources:
-            content = self.resources[uri]["text"]
-            result = {
-                "contents": [{"uri": uri, "mimeType": "text/plain", "text": content}]
-            }
-            return JSONRPCMessage.response(msg_id, result)
-        else:
-            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, f"Kaynak bulunamadı: {uri}")
+        return JSONRPCMessage.response(msg_id, {"resources": []})
 
     def _handle_tools_list(self, msg_id: int) -> str:
-        """
-        [ADIM 7: ARAÇLARI LİSTELEME]
-        İstemciye sadece araçların şemalarını döneriz.
-        """
-        logging.info("Araç listesi isteniyor.")
-        
         tools_list = []
         for tool in self.tools.values():
             tools_list.append({
@@ -160,34 +117,82 @@ class MCPServer:
                 "description": tool["description"],
                 "inputSchema": tool["inputSchema"]
             })
-            
-        # Protokol kuralı: Dönen obje içinde 'tools' listesi olmalıdır.
         return JSONRPCMessage.response(msg_id, {"tools": tools_list})
+
+    def _handle_tools_call(self, msg_id: int, params: dict) -> str:
+        """
+        [ADIM 8: ARAÇ ÇALIŞTIRMA]
+        Modelin talep ettiği fonksiyonu çalıştırır.
+        """
+        tool_name = params.get("name")
+        arguments = params.get("arguments", {})
+        
+        logging.info(f"Araç çalıştırma isteği: {tool_name} | Parametreler: {arguments}")
+        
+        if tool_name not in self.tools:
+            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, f"Araç bulunamadı: {tool_name}")
+            
+        tool = self.tools[tool_name]
+        handler_func = tool["handler"]
+        
+        try:
+            # Fonksiyonu çalıştır
+            result = handler_func(**arguments)
+            
+            # Başarılı Yanıt (isError: False)
+            response_result = {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": str(result)
+                    }
+                ],
+                "isError": False
+            }
+            return JSONRPCMessage.response(msg_id, response_result)
+            
+        except Exception as e:
+            logging.error(f"Araç çalışırken hata fırlattı: {e}")
+            
+            # HATA DURUMU (Self-Healing için isError: True)
+            # Protokol kuralı: Fonksiyon çökse bile JSON-RPC hatası dönülmez!
+            # Sonuç 'isError: True' olarak dönülür ki model hatayı anlayıp düzeltsin.
+            error_result = {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": f"Çalıştırma hatası: {str(e)}"
+                    }
+                ],
+                "isError": True
+            }
+            return JSONRPCMessage.response(msg_id, error_result)
 
     def _handle_notification(self, method: str, params: dict):
         if method == "notifications/initialized":
             logging.info("İstemci, sunucunun el sıkışmasını onayladı.")
-        else:
-            logging.info(f"Bildirim alındı: {method}")
 
-# Simülasyon için örnek bir fonksiyon ve sunucu örneği
-def mock_calculate_price(product_name, market):
+# Simülasyon için örnek fonksiyon ve sunucu kurulumu
+def calculate_price(product_name, market):
+    if not product_name or not market:
+        raise ValueError("Parametreler eksik!")
+    if market == "kapalıçarşı":
+        raise Exception("Kapalıçarşı şu an kapalı!")
     return f"{market} pazarında {product_name} fiyatı: 150 TL"
 
 _server_instance = MCPServer()
-# Simülasyon başlarken bir araç kaydedelim
 _server_instance.register_tool(
     name="get_product_price",
-    description="Verilen bir ürünün belirtilen marketteki güncel fiyatını getirir.",
+    description="Fiyat getirir",
     input_schema={
         "type": "object",
         "properties": {
-            "product_name": {"type": "string", "description": "Ürünün adı"},
-            "market": {"type": "string", "description": "Marketin adı"}
+            "product_name": {"type": "string"},
+            "market": {"type": "string"}
         },
         "required": ["product_name", "market"]
     },
-    handler_func=mock_calculate_price
+    handler_func=calculate_price
 )
 
 def handle_request(raw_message: str) -> str:

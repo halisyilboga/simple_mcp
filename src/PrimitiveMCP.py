@@ -26,19 +26,7 @@ class PrimitiveMCP:
         self.is_initialized = False
 
         # Protokol gereği kaynakların kimliği bir "URI" olmak zorundadır.
-        self.resources = {
-            "file://system/config.json": {
-                "name": "Sistem Konfigürasyonu",
-                "description": "Veritabanı ve API ayarları",
-                "text": '{"db_host": "localhost", "timeout": 30}'
-            },
-            "file://logs/latest.log": {
-                "name": "Güncel Sistem Logları",
-                "description": "Son 1 saate ait sistem hataları",
-                "text": "[ERROR] Solr bağlantısı koptu. Yeniden deneniyor..."
-            }
-        }
-
+        self.resources = {}
         
         # Kayıtlı araçlarımızı (Tools) tutacağımız sözlük
         self.tools = {}
@@ -149,6 +137,9 @@ class PrimitiveMCP:
         elif method == "tools/list":
             self._handle_tools_list(msg_id)
         
+        elif method == "tools/call":
+            self._handle_tools_call(msg_id, params)
+        
         else:
             self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
 
@@ -171,6 +162,88 @@ class PrimitiveMCP:
                 "tools": tools_list
             }
         })
+
+
+    def _handle_request(self, msg_id, method, params):
+        """Trafik Polisi (Router) güncelleniyor..."""
+        if method == "initialize":
+            self._handle_initialize(msg_id, params)
+        elif not self.is_initialized:
+            self._send_error(msg_id, -32600, "Sunucu henüz initialize edilmedi!")
+            
+        elif method == "ping":
+            self._handle_ping(msg_id)
+        elif method == "resources/list":
+            self._handle_resources_list(msg_id)
+        elif method == "resources/read":
+            self._handle_resources_read(msg_id, params)
+        elif method == "tools/list":
+            self._handle_tools_list(msg_id)
+            
+        # --- YENİ EKLENEN YÖNLENDİRME (ADIM 8) ---
+        elif method == "tools/call":
+            self._handle_tools_call(msg_id, params)
+        # ---------------------------------------------
+        
+        else:
+            self._send_error(msg_id, -32601, f"Desteklenmeyen metot: {method}")
+
+    def _handle_tools_call(self, msg_id, params):
+        """Adım 8: Modelin seçtiği aracı çalıştırır ve sonucu döner."""
+        tool_name = params.get("name")
+        arguments = params.get("arguments", {})
+
+        # 1. Güvenlik Kontrolü: Böyle bir araç kayıtlı mı?
+        if tool_name not in self.tools:
+            # -32602 (Geçersiz Parametre) hatası
+            self._send_error(msg_id, -32602, f"Araç bulunamadı: {tool_name}")
+            return
+
+        # 2. Aracı ve fonksiyonu (handler) bul
+        tool = self.tools[tool_name]
+        handler_func = tool["handler"]
+
+        try:
+            # 3. Çalıştırma (Execution): Python'un harika kwargs (**arguments) özelliği 
+            # sayesinde JSON'dan gelen parametreleri direkt fonksiyona paslıyoruz.
+            logging.info(f"Araç çalıştırılıyor: {tool_name} | Parametreler: {arguments}")
+            result = handler_func(**arguments)
+            
+            # 4. Başarılı Sonuç Formatı (MCP Spesifikasyonu)
+            # DİKKAT: MCP kurallarına göre sonuçlar bir 'content' dizisi içinde dönmelidir.
+            self.send_message({
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": str(result) # Çıktıyı stringe çevirip yolluyoruz
+                        }
+                    ],
+                    "isError": False
+                }
+            })
+            logging.info(f"Araç başarıyla tamamlandı: {tool_name}")
+
+        except Exception as e:
+            # 5. Hata Yönetimi: Eğer yazdığımız fonksiyon çökerse (örn. DB hatası)
+            # Protokol kuralı: Fonksiyon çökerse JSON-RPC hatası atılmaz! 
+            # 'isError: true' yapılarak LLM'in hatayı okuyup düzeltebilmesi sağlanır.
+            logging.error(f"Araç çalışırken hata fırlattı: {e}")
+            self.send_message({
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": f"Çalıştırma hatası: {str(e)}"
+                        }
+                    ],
+                    "isError": True
+                }
+            })
 
     def _send_error(self, msg_id, code, message):
         """İstemciye JSON-RPC standartlarında hata döndürür."""
