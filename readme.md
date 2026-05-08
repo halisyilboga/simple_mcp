@@ -173,6 +173,19 @@ Böylece LLM şu metni okur: *"Çalıştırma hatası: Division by zero"*. Model
 
 ---
 
+## 🛡️ Bölüm 6: Hata Yönetimi (Error Handling) ve Standartlaştırma
+
+Aslında kodumuzu yazarken bir mimar gibi öngörülü davrandığımız için bu adımı kodun içine zaten yedirmiştik. Bu adımı incelerken şu kısa özeti gözden geçirmeniz yeterlidir:
+
+* Geçersiz JSON formatında çökmemek için `PARSE_ERROR` (-32700) kullandık.
+* El sıkışmadan gelenleri reddetmek için `INVALID_REQUEST` (-32600) kullandık.
+* Olmayan bir aracı çağırdıklarında `METHOD_NOT_FOUND` (-32601) döndük.
+* En önemlisi: Tool çalışırken kodumuz çökerse protokolü patlatmamak için `isError: true` bayrağını kullandık.
+
+Böylece SDK'mız "Kurşun Geçirmez" (Bulletproof) hale geldi.
+
+---
+
 ## 🚀 Simülasyonu Çalıştırma
 
 Şu ana kadar yazdığımız temel yapıyı ve simülasyonu test etmek için proje kök dizininde aşağıdaki komutu kullanabilirsiniz:
