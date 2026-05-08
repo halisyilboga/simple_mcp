@@ -22,21 +22,32 @@ class MCPServer:
         self.version = version
         self.is_initialized = False
 
-        # [ADIM 6: KAYNAKLAR (RESOURCES)]
-        # Sunucunun dış dünyaya (ve dolayısıyla modele) açtığı statik veya dinamik veriler.
-        # Protokol kuralı: Her kaynağın benzersiz bir URI'si olmalıdır.
+        # [ADIM 6: RESOURCES]
         self.resources = {
             "file://system/config.json": {
                 "name": "Sistem Konfigürasyonu",
                 "description": "Veritabanı ve API ayarları",
                 "text": '{"db_host": "localhost", "timeout": 30}'
-            },
-            "file://logs/latest.log": {
-                "name": "Güncel Sistem Logları",
-                "description": "Son 1 saate ait sistem hataları",
-                "text": "[ERROR] Solr bağlantısı koptu. Yeniden deneniyor..."
             }
         }
+        
+        # [ADIM 7: TOOLS KAYIT SÖZLÜĞÜ]
+        # Kaydedilen araçları burada saklayacağız.
+        self.tools = {}
+
+    # SDK Kullanıcıları için Metot
+    def register_tool(self, name: str, description: str, input_schema: dict, handler_func):
+        """
+        [ADIM 7: ARAÇ KAYIT MEKANİZMASI]
+        Dışarıdan bir fonksiyonu sunucuya kaydeder.
+        """
+        self.tools[name] = {
+            "name": name,
+            "description": description,
+            "inputSchema": input_schema,
+            "handler": handler_func
+        }
+        logging.info(f"Yeni araç kaydedildi: {name}")
 
     def handle_message(self, raw_message: str) -> str:
         """Gelen ham mesajı işler."""
@@ -66,26 +77,27 @@ class MCPServer:
     def _handle_request(self, msg_id: int, method: str, params: dict) -> str:
         """İstekleri işler."""
         
-        # 1. El sıkışma isteği
         if method == "initialize":
             return self._handle_initialize(msg_id, params)
             
-        # 2. Güvenlik Kilidi
         if not self.is_initialized:
             logging.error(f"Güvenlik Kilidi: '{method}' isteği reddedildi. Sunucu initialize edilmedi!")
             return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
 
-        # 3. Metot Yönlendirmeleri
+        # Metot Yönlendirmeleri
         if method == "ping":
             return self._handle_ping(msg_id)
             
-        # --- [ADIM 6: RESOURCES ENDPOINT'LERİ] ---
         elif method == "resources/list":
             return self._handle_resources_list(msg_id)
             
         elif method == "resources/read":
             return self._handle_resources_read(msg_id, params)
-        # ------------------------------------------
+            
+        # --- [ADIM 7: TOOLS LISTELEME] ---
+        elif method == "tools/list":
+            return self._handle_tools_list(msg_id)
+        # ----------------------------------
         
         else:
             logging.warning(f"Metot bulunamadı: {method}")
@@ -99,7 +111,7 @@ class MCPServer:
             "protocolVersion": "2024-11-05",
             "capabilities": {
                 "tools": {},
-                "resources": {} # İleride buraya kaynak desteğimiz olduğunu yazacağız
+                "resources": {}
             },
             "serverInfo": {"name": self.name, "version": self.version}
         }
@@ -110,17 +122,10 @@ class MCPServer:
         return JSONRPCMessage.response(msg_id, result)
 
     def _handle_ping(self, msg_id: int) -> str:
-        """Adım 5: Ping ve Canlılık Kontrolü"""
         logging.info(f"Ping isteği alındı. ID: {msg_id}")
         return JSONRPCMessage.response(msg_id, {})
 
     def _handle_resources_list(self, msg_id: int) -> str:
-        """
-        [ADIM 6: KAYNAKLARI LİSTELEME]
-        Modelin sunucuda hangi veriler olduğunu keşfetmesini sağlar.
-        """
-        logging.info("Kaynak listesi isteniyor.")
-        
         resources_list = []
         for uri, data in self.resources.items():
             resources_list.append({
@@ -128,48 +133,62 @@ class MCPServer:
                 "name": data["name"],
                 "description": data.get("description", "")
             })
-            
-        # Protokol kuralı: Dönen obje içinde 'resources' listesi olmalıdır.
         return JSONRPCMessage.response(msg_id, {"resources": resources_list})
 
     def _handle_resources_read(self, msg_id: int, params: dict) -> str:
-        """
-        [ADIM 6: KAYNAK OKUMA]
-        Modelin spesifik bir kaynağın içeriğini okumasını sağlar.
-        """
         uri = params.get("uri")
-        logging.info(f"Kaynak okuma isteği: {uri}")
-        
-        if not uri:
-            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, "URI parametresi eksik.")
-            
         if uri in self.resources:
             content = self.resources[uri]["text"]
-            
-            # Protokol kuralı: İçerik 'contents' listesi içinde dönmelidir.
-            # Her içerik objesi uri, mimeType ve (text veya blob) içermelidir.
             result = {
-                "contents": [
-                    {
-                        "uri": uri,
-                        "mimeType": "text/plain",
-                        "text": content
-                    }
-                ]
+                "contents": [{"uri": uri, "mimeType": "text/plain", "text": content}]
             }
             return JSONRPCMessage.response(msg_id, result)
         else:
-            logging.warning(f"Kaynak bulunamadı: {uri}")
             return JSONRPCMessage.error(msg_id, INVALID_PARAMS, f"Kaynak bulunamadı: {uri}")
 
+    def _handle_tools_list(self, msg_id: int) -> str:
+        """
+        [ADIM 7: ARAÇLARI LİSTELEME]
+        İstemciye sadece araçların şemalarını döneriz.
+        """
+        logging.info("Araç listesi isteniyor.")
+        
+        tools_list = []
+        for tool in self.tools.values():
+            tools_list.append({
+                "name": tool["name"],
+                "description": tool["description"],
+                "inputSchema": tool["inputSchema"]
+            })
+            
+        # Protokol kuralı: Dönen obje içinde 'tools' listesi olmalıdır.
+        return JSONRPCMessage.response(msg_id, {"tools": tools_list})
+
     def _handle_notification(self, method: str, params: dict):
-        """Bildirimleri işler."""
         if method == "notifications/initialized":
             logging.info("İstemci, sunucunun el sıkışmasını onayladı.")
         else:
             logging.info(f"Bildirim alındı: {method}")
 
-# Simülasyon için handle_request fonksiyonunu dışarıya açıyoruz
+# Simülasyon için örnek bir fonksiyon ve sunucu örneği
+def mock_calculate_price(product_name, market):
+    return f"{market} pazarında {product_name} fiyatı: 150 TL"
+
 _server_instance = MCPServer()
+# Simülasyon başlarken bir araç kaydedelim
+_server_instance.register_tool(
+    name="get_product_price",
+    description="Verilen bir ürünün belirtilen marketteki güncel fiyatını getirir.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "product_name": {"type": "string", "description": "Ürünün adı"},
+            "market": {"type": "string", "description": "Marketin adı"}
+        },
+        "required": ["product_name", "market"]
+    },
+    handler_func=mock_calculate_price
+)
+
 def handle_request(raw_message: str) -> str:
     return _server_instance.handle_message(raw_message)

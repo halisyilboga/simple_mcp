@@ -118,6 +118,39 @@ Her adımı bitirdiğimizde `git add .`, `git commit -m "..."` ve `git tag step_
 
 ---
 
+## 📁 Bölüm 3: Resources (Kaynaklar) ve Keşif (Discovery)
+
+Adım 6'da işlediğimiz kaynak listeleme ve okuma mantığını (Discovery) anlamak için şu benzetme çok işe yarar:
+
+* **İstemci (Client)**: "Süper! Madem sende 'Resource' yeteneği var, şimdi bana menüyü getir. Elinde hangi kaynaklar var? (`resources/list` metodunu çağırır)."
+* **Senin Kodun (Sunucu)**: "Buyur menüm: `config.json` var, `latest.log` var." (İşte **Discovery / Keşif** tam olarak budur!)
+
+Sonra İstemci bu menüyü alır ve içerideki LLM'e (Yapay zekaya) sistem promptu olarak verir: *"Bak, elinin altında şu dosyalar var, istersen okuyabilirsin."* Model de ihtiyacı olduğunda bu dosyayı okumak için `resources/read` çağrısı yapar.
+
+---
+
+## 🛠️ Bölüm 4: Tools (Araçlar) Kayıt ve Listeleme
+
+Adım 7'de, sunucumuzun dışarıya açtığı fonksiyonları (Tools) nasıl kaydettiğini ve istemciye sunduğunu işledik.
+
+* **Geliştirici**: Sunucuya `calculate_price` adında bir fonksiyon yazar ve bunu `register_tool` ile sunucuya tanıtır. Tanıtırken fonksiyonun ne işe yaradığını (description) ve hangi parametreleri beklediğini (JSON Schema formatında `inputSchema`) belirtir.
+* **İstemci (Client)**: `tools/list` isteği atarak sunucuda hangi araçların olduğunu sorar.
+* **Sunucu**: Kayıtlı araçların listesini döner. Ama dikkat! Sunucu sadece fonksiyonun **şemasını** (tanımını) döner, fonksiyonun kendisini (kodunu) değil!
+
+Bu sayede istemci (ve LLM), hangi araçları hangi parametrelerle çağırabileceğini öğrenmiş olur.
+
+### 💡 Eğitmen Notları ve Mimari Bakış
+
+Bir önceki adımda konuştuğumuz "Discovery (Keşif)" işlemi burada tam anlamıyla vücut buluyor.
+Client `tools/list` isteği attığında, az önce kaydettiğimiz JSON şemasını alacak ve içerideki LLM'e şunu fısıldayacak:
+*"Hey LLM, dış dünyada `get_product_price` diye bir fonksiyon var. Eğer bir fiyat öğrenmek istersen bana `product_name` ve `market` parametrelerini ver, ben o fonksiyonu senin için çalıştırtırım."*
+
+İşte **Prompt Engineering**'in yerini **"Agentic Engineering"**in aldığı nokta burasıdır. Modeli eğitmeye veya devasa veriler yüklemeye gerek yoktur; ona sadece doğru şemalarla tanımlanmış araçlar vermek yeterlidir.
+
+Araçlarımızı vitrine dizdik (List). Müşteri (LLM) vitrinden aracı seçip "Bunu çalıştır ve sonucu bana ver!" dediğinde ise **Adım 8: Tools Çalıştırma (Execution)** evresine geçmiş olacağız.
+
+---
+
 ## 🚀 Simülasyonu Çalıştırma
 
 Şu ana kadar yazdığımız temel yapıyı ve simülasyonu test etmek için proje kök dizininde aşağıdaki komutu kullanabilirsiniz:

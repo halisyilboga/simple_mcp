@@ -14,7 +14,7 @@ mcp_simple/
     ├── protocol.py       # JSON-RPC 2.0 mesaj şablonları ve hata kodları
     ├── server.py         # Sınıf yapısında simülasyon sunucusu (Adım 4 uyumlu)
     ├── simulation.py     # Simülasyon çalıştırma scripti (Kilit ve El sıkışma testli)
-    └── PrimitiveMCP.py   # Adım 2, 3 ve 4'ün uygulandığı asıl sunucu sınıfı
+    └── PrimitiveMCP.py   # Adım 2, 3, 4, 5, 6 ve 7'nin uygulandığı asıl sunucu sınıfı
 ```
 
 ---

@@ -25,8 +25,6 @@ class PrimitiveMCP:
         # GÜVENLİK KİLİDİ: El sıkışma bitmeden isteklere cevap verme!
         self.is_initialized = False
 
-        # ADIM 6: SDK kullanıcılarının okutmak isteyeceği statik veriler
-        # Gerçek bir SDK'da burayı dışarıdan doldurulabilir (dinamik) yapacağız.
         # Protokol gereği kaynakların kimliği bir "URI" olmak zorundadır.
         self.resources = {
             "file://system/config.json": {
@@ -40,6 +38,25 @@ class PrimitiveMCP:
                 "text": "[ERROR] Solr bağlantısı koptu. Yeniden deneniyor..."
             }
         }
+
+        
+        # Kayıtlı araçlarımızı (Tools) tutacağımız sözlük
+        self.tools = {}
+    
+    # SDK Kullanıcıları (Geliştiriciler) için Dışa Açık API
+    def register_tool(self, name: str, description: str, input_schema: dict, handler_func):
+        """
+        Geliştiricilerin kendi fonksiyonlarını MCP sunucusuna tanıtmasını sağlar.
+        """
+        self.tools[name] = {
+            "name": name,
+            "description": description,
+            "inputSchema": input_schema,
+            "handler": handler_func # Fonksiyonun kendisini (referansını) saklıyoruz
+        }
+        logging.info(f"Yeni araç kaydedildi: {name}")
+    
+    
 
     def run(self):
         """Sunucunun ana yaşam döngüsü. Standart girdiyi sürekli dinler."""
@@ -119,7 +136,7 @@ class PrimitiveMCP:
         elif not self.is_initialized:
             self._send_error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
         
-        # --- YENİ EKLENEN YÖNLENDİRMELER (ROUTING) ---
+        # --- YÖNLENDİRMELER (ROUTING) ---
         elif method == "ping":
             self._handle_ping(msg_id)
             
@@ -128,12 +145,32 @@ class PrimitiveMCP:
             
         elif method == "resources/read":
             self._handle_resources_read(msg_id, params)
-        # ---------------------------------------------
+
+        elif method == "tools/list":
+            self._handle_tools_list(msg_id)
         
         else:
             self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
 
-
+    def _handle_tools_list(self, msg_id):
+        """Adım 7: İstemciye (Client) kullanılabilecek araçların (Tools) menüsünü döner."""
+        tools_list = []
+        
+        # Sadece aracı tanıtan bilgileri gönderiyoruz, fonksiyonun kendisini (handler) değil!
+        for tool in self.tools.values():
+            tools_list.append({
+                "name": tool["name"],
+                "description": tool["description"],
+                "inputSchema": tool["inputSchema"]
+            })
+            
+        self.send_message({
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "tools": tools_list
+            }
+        })
 
     def _send_error(self, msg_id, code, message):
         """İstemciye JSON-RPC standartlarında hata döndürür."""
@@ -235,7 +272,26 @@ class PrimitiveMCP:
             # -32602 -> JSON-RPC kuralı: Geçersiz Parametre (Invalid params)
             self._send_error(msg_id, INVALID_PARAMS, f"Kaynak bulunamadı: {uri}")
 
+# Geliştiricinin kendi yazdığı iş fonksiyonu
+def calculate_price(product_name, market):
+    # Burada normalde veritabanına gidilir...
+    return f"{market} pazarında {product_name} fiyatı: 150 TL"
+
 
 if __name__ == "__main__":
     server = PrimitiveMCP()
+    # Kendi fonksiyonunu MCP'ye kaydediyor (Register)
+    server.register_tool(
+        name="get_product_price",
+        description="Verilen bir ürünün belirtilen marketteki güncel fiyatını getirir.",
+        input_schema={
+            "type": "object",
+            "properties": {
+            "product_name": {"type": "string", "description": "Ürünün adı (örn: black tea)"},
+            "market": {"type": "string", "description": "Marketin adı"}
+        },
+        "required": ["product_name", "market"]
+    },
+    handler_func=calculate_price # Fonksiyonu bağlıyor
+)
     server.run()
