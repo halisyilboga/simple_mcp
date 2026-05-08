@@ -1,6 +1,13 @@
 import json
 from typing import Any, Optional, Dict
 
+# JSON-RPC 2.0 Standart Hata Kodları
+PARSE_ERROR = -32700
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+INVALID_PARAMS = -32602
+INTERNAL_ERROR = -32603
+
 class JSONRPCMessage:
     """JSON-RPC 2.0 temel mesaj yapısı."""
     @staticmethod
