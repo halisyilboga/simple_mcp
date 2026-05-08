@@ -5,7 +5,8 @@ from protocol import (
     JSONRPCMessage, 
     PARSE_ERROR, 
     INVALID_REQUEST, 
-    METHOD_NOT_FOUND
+    METHOD_NOT_FOUND,
+    INVALID_PARAMS
 )
 
 # ALTIN KURAL: Tüm logları stderr'e yönlendiriyoruz.
@@ -20,6 +21,22 @@ class MCPServer:
         self.name = name
         self.version = version
         self.is_initialized = False
+
+        # [ADIM 6: KAYNAKLAR (RESOURCES)]
+        # Sunucunun dış dünyaya (ve dolayısıyla modele) açtığı statik veya dinamik veriler.
+        # Protokol kuralı: Her kaynağın benzersiz bir URI'si olmalıdır.
+        self.resources = {
+            "file://system/config.json": {
+                "name": "Sistem Konfigürasyonu",
+                "description": "Veritabanı ve API ayarları",
+                "text": '{"db_host": "localhost", "timeout": 30}'
+            },
+            "file://logs/latest.log": {
+                "name": "Güncel Sistem Logları",
+                "description": "Son 1 saate ait sistem hataları",
+                "text": "[ERROR] Solr bağlantısı koptu. Yeniden deneniyor..."
+            }
+        }
 
     def handle_message(self, raw_message: str) -> str:
         """Gelen ham mesajı işler."""
@@ -59,10 +76,17 @@ class MCPServer:
             return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
 
         # 3. Metot Yönlendirmeleri
-        # --- [ADIM 5: PİNG] ---
         if method == "ping":
             return self._handle_ping(msg_id)
-        # ----------------------
+            
+        # --- [ADIM 6: RESOURCES ENDPOINT'LERİ] ---
+        elif method == "resources/list":
+            return self._handle_resources_list(msg_id)
+            
+        elif method == "resources/read":
+            return self._handle_resources_read(msg_id, params)
+        # ------------------------------------------
+        
         else:
             logging.warning(f"Metot bulunamadı: {method}")
             return JSONRPCMessage.error(msg_id, METHOD_NOT_FOUND, f"Method not found: {method}")
@@ -73,7 +97,10 @@ class MCPServer:
         
         result = {
             "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}, "resources": {}},
+            "capabilities": {
+                "tools": {},
+                "resources": {} # İleride buraya kaynak desteğimiz olduğunu yazacağız
+            },
             "serverInfo": {"name": self.name, "version": self.version}
         }
         
@@ -83,15 +110,57 @@ class MCPServer:
         return JSONRPCMessage.response(msg_id, result)
 
     def _handle_ping(self, msg_id: int) -> str:
-        """
-        [ADIM 5: PİNG VE CANLILIK KONTROLÜ]
-        İstemcinin (Modelin) sunucunun hala ayakta olup olmadığını kontrol ettiği metot.
-        """
+        """Adım 5: Ping ve Canlılık Kontrolü"""
         logging.info(f"Ping isteği alındı. ID: {msg_id}")
-        
-        # Protokol kuralı: Ping isteğine başarılı bir JSON-RPC yanıtı dönülmeli,
-        # ve 'result' alanı boş bir obje ({}) olmalıdır.
         return JSONRPCMessage.response(msg_id, {})
+
+    def _handle_resources_list(self, msg_id: int) -> str:
+        """
+        [ADIM 6: KAYNAKLARI LİSTELEME]
+        Modelin sunucuda hangi veriler olduğunu keşfetmesini sağlar.
+        """
+        logging.info("Kaynak listesi isteniyor.")
+        
+        resources_list = []
+        for uri, data in self.resources.items():
+            resources_list.append({
+                "uri": uri,
+                "name": data["name"],
+                "description": data.get("description", "")
+            })
+            
+        # Protokol kuralı: Dönen obje içinde 'resources' listesi olmalıdır.
+        return JSONRPCMessage.response(msg_id, {"resources": resources_list})
+
+    def _handle_resources_read(self, msg_id: int, params: dict) -> str:
+        """
+        [ADIM 6: KAYNAK OKUMA]
+        Modelin spesifik bir kaynağın içeriğini okumasını sağlar.
+        """
+        uri = params.get("uri")
+        logging.info(f"Kaynak okuma isteği: {uri}")
+        
+        if not uri:
+            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, "URI parametresi eksik.")
+            
+        if uri in self.resources:
+            content = self.resources[uri]["text"]
+            
+            # Protokol kuralı: İçerik 'contents' listesi içinde dönmelidir.
+            # Her içerik objesi uri, mimeType ve (text veya blob) içermelidir.
+            result = {
+                "contents": [
+                    {
+                        "uri": uri,
+                        "mimeType": "text/plain",
+                        "text": content
+                    }
+                ]
+            }
+            return JSONRPCMessage.response(msg_id, result)
+        else:
+            logging.warning(f"Kaynak bulunamadı: {uri}")
+            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, f"Kaynak bulunamadı: {uri}")
 
     def _handle_notification(self, method: str, params: dict):
         """Bildirimleri işler."""

@@ -2,31 +2,31 @@ from server import handle_request
 from protocol import JSONRPCMessage
 
 def run_simulation():
-    print("--- 🚨 MCP Sunucu Simülasyonu (Adım 4: El Sıkışma & Güvenlik Kilidi) ---")
+    print("--- 🚨 MCP Sunucu Simülasyonu (Adım 6: Kaynak Yönetimi) ---")
     
-    # 1. Güvenlik Kilidi Testi: Initialize edilmeden ping atalım
-    ping_request = JSONRPCMessage.request(1, "ping")
-    print(f"\n📥 [KİLİT TESTİ - ÖNCEDEN PİNG] -> {ping_request}")
-    response = handle_request(ping_request)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Hata dönmeli)")
-    
-    # 2. El Sıkışma (Initialize) İsteği
-    init_request = JSONRPCMessage.request(2, "initialize", {"clientInfo": {"name": "mock-client"}})
-    print(f"\n📥 [EL SIKIŞMA BAŞLIYOR] -> {init_request}")
+    # 1. El Sıkışma (Initialize) - Zorunlu ilk adım
+    init_request = JSONRPCMessage.request(1, "initialize", {"clientInfo": {"name": "mock-client"}})
+    print(f"\n📥 [EL SIKIŞMA] -> {init_request}")
     response = handle_request(init_request)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Başarılı dönmeli)")
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
     
-    # 3. Onay Bildirimi (notifications/initialized)
-    notification = JSONRPCMessage.notification("notifications/initialized")
-    print(f"\n📥 [ONAY BİLDİRİMİ] -> {notification}")
-    response = handle_request(notification)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Boş olmalı)")
+    # 2. Kaynakları Listeleme (resources/list)
+    list_request = JSONRPCMessage.request(2, "resources/list")
+    print(f"\n📥 [KAYNAK LİSTESİ İSTEĞİ] -> {list_request}")
+    response = handle_request(list_request)
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
     
-    # 4. Başarılı İşlem: Initialize edildikten sonra ping atalım
-    ping_request2 = JSONRPCMessage.request(3, "ping")
-    print(f"\n📥 [İŞLEM TESTİ - SONRADAN PİNG] -> {ping_request2}")
-    response = handle_request(ping_request2)
-    print(f"📤 [SUNUCUDAN CEVAP] -> {response} (Başarılı dönmeli)")
+    # 3. Kaynak Okuma - Başarılı Senaryo (resources/read)
+    read_request = JSONRPCMessage.request(3, "resources/read", {"uri": "file://system/config.json"})
+    print(f"\n📥 [KAYNAK OKUMA - BAŞARILI] -> {read_request}")
+    response = handle_request(read_request)
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
+    
+    # 4. Kaynak Okuma - Hatalı Senaryo (Bulunamayan Kaynak)
+    invalid_read = JSONRPCMessage.request(4, "resources/read", {"uri": "file://non/existent.json"})
+    print(f"\n📥 [KAYNAK OKUMA - HATALI] -> {invalid_read}")
+    response = handle_request(invalid_read)
+    print(f"📤 [SUNUCUDAN CEVAP] -> {response}")
 
 if __name__ == "__main__":
     run_simulation()

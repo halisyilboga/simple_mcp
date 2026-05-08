@@ -25,6 +25,22 @@ class PrimitiveMCP:
         # GÜVENLİK KİLİDİ: El sıkışma bitmeden isteklere cevap verme!
         self.is_initialized = False
 
+        # ADIM 6: SDK kullanıcılarının okutmak isteyeceği statik veriler
+        # Gerçek bir SDK'da burayı dışarıdan doldurulabilir (dinamik) yapacağız.
+        # Protokol gereği kaynakların kimliği bir "URI" olmak zorundadır.
+        self.resources = {
+            "file://system/config.json": {
+                "name": "Sistem Konfigürasyonu",
+                "description": "Veritabanı ve API ayarları",
+                "text": '{"db_host": "localhost", "timeout": 30}'
+            },
+            "file://logs/latest.log": {
+                "name": "Güncel Sistem Logları",
+                "description": "Son 1 saate ait sistem hataları",
+                "text": "[ERROR] Solr bağlantısı koptu. Yeniden deneniyor..."
+            }
+        }
+
     def run(self):
         """Sunucunun ana yaşam döngüsü. Standart girdiyi sürekli dinler."""
         logging.info(f"[{self.name}] MCP Sunucusu başlatılıyor... Stdio dinleniyor.")
@@ -100,14 +116,22 @@ class PrimitiveMCP:
             self._handle_initialize(msg_id, params)
             return
 
-        # 2. El sıkışma bitmeden başka bir fonksiyon çağrılmaya çalışılıyorsa reddet!
-        if not self.is_initialized:
-            logging.error(f"Güvenlik Kilidi: '{method}' isteği reddedildi. Sunucu initialize edilmedi!")
+        elif not self.is_initialized:
             self._send_error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
-            return
-
-        # 3. Şimdilik başka bir metot desteklemiyoruz
-        self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
+        
+        # --- YENİ EKLENEN YÖNLENDİRMELER (ROUTING) ---
+        elif method == "ping":
+            self._handle_ping(msg_id)
+            
+        elif method == "resources/list":
+            self._handle_resources_list(msg_id)
+            
+        elif method == "resources/read":
+            self._handle_resources_read(msg_id, params)
+        # ---------------------------------------------
+        
+        else:
+            self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
 
 
 
@@ -160,6 +184,56 @@ class PrimitiveMCP:
             logging.info("İstemci, sunucunun el sıkışmasını onayladı.")
         else:
             logging.info(f"Bilinmeyen bildirim alındı: {method}")
+    
+    def _handle_ping(self, msg_id):
+        """Adım 5: Canlılık kontrolüne boş obje ile cevap verir."""
+        self.send_message({
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {} # Protokol kuralı: Ping cevabı boş bir obje olmalıdır.
+        })
+
+    def _handle_resources_list(self, msg_id):
+        """Adım 6: Sunucudaki okunabilir kaynakların listesini döner."""
+        resources_list = []
+        for uri, data in self.resources.items():
+            resources_list.append({
+                "uri": uri,
+                "name": data["name"],
+                "description": data.get("description", "")
+            })
+            
+        self.send_message({
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "resources": resources_list
+            }
+        })
+
+
+    def _handle_resources_read(self, msg_id, params):
+        """Adım 6: İstenilen spesifik bir kaynağın içeriğini döner."""
+        uri = params.get("uri")
+        
+        if uri in self.resources:
+            content = self.resources[uri]["text"]
+            self.send_message({
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "contents": [
+                        {
+                            "uri": uri,
+                            "mimeType": "text/plain",
+                            "text": content
+                        }
+                    ]
+                }
+            })
+        else:
+            # -32602 -> JSON-RPC kuralı: Geçersiz Parametre (Invalid params)
+            self._send_error(msg_id, INVALID_PARAMS, f"Kaynak bulunamadı: {uri}")
 
 
 if __name__ == "__main__":
