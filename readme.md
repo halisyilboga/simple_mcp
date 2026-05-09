@@ -186,6 +186,32 @@ Böylece SDK'mız "Kurşun Geçirmez" (Bulletproof) hale geldi.
 
 ---
 
+## 📦 Bölüm 7: Paketleme ve Yerel Yükleme (Publishing & Local Install)
+
+Adım 10'da, yazdığımız kodun bir kütüphane (SDK) gibi kullanılabilmesi için paketleme mantığını işledik.
+
+### ❓ `pip3 install` Neden Hata Veriyor?
+
+Eğer terminalde `pip3 install primitive-mcp` yazarsanız şöyle bir hata alırsınız:
+`ERROR: Could not find a version that satisfies the requirement primitive-mcp`
+
+**Bu bir hata değildir!** Sadece yazdığımız kütüphaneyi henüz resmi PyPI (Python Package Index) sunucularına yüklemediğimiz için `pip` bunu internette bulamıyor.
+
+### 🛠️ Çözüm: Yerel Geliştirme Modu (Editable Mode)
+
+Kütüphanemizi internete yüklemeden, kendi bilgisayarımızda bir kütüphane gibi kullanabilmek için şu adımları izleriz:
+
+1. Proje kök dizinine bir `pyproject.toml` dosyası ekleriz (Bu dosya Python'a buranın bir paket olduğunu söyler).
+2. Terminalden şu komutu çalıştırarak projeyi "Geliştirme Modunda" sistemimize yükleriz:
+   ```bash
+   pip3 install -e .
+   ```
+   *(Sondaki nokta 'bu klasör' demektir, `-e` ise 'ben kodda değişiklik yaptıkça paketi güncelle' demektir).*
+
+Böylece başka bir Python dosyasında `from src.PrimitiveMCP import PrimitiveMCP` diyerek kütüphanemizi kullanabiliriz.
+
+---
+
 ## 🚀 Simülasyonu Çalıştırma
 
 Şu ana kadar yazdığımız temel yapıyı ve simülasyonu test etmek için proje kök dizininde aşağıdaki komutu kullanabilirsiniz:
