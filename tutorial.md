@@ -1,4 +1,4 @@
-# 📚 MCP Sunucu Geliştirme: Eğitmen Referans ve Protokol Rehberi (Cheat Sheet)
+# 📚 MCP Sunucu Geliştirme: Protokol Rehberi ve Referans Kartı (Cheat Sheet)
 
 Bu döküman, eğitimi verirken her adımda "Protokol bizden ne bekliyor?" ve "Mimari kurallar nelerdir?" sorularına hızlıca cevap bulmanız için bir referans (Cheat Sheet) olarak hazırlanmıştır. Kodları ezberlemek yerine, bu dökümandaki JSON yapılarına ve kurallara bakarak kodları canlı olarak inşa edebilirsiniz.
 
