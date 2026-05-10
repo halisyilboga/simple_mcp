@@ -19,9 +19,42 @@ Resmi MCP SDK'ları (Python veya TypeScript) harikadır ancak arka planda ne dö
 
 ---
 
+## ⏱️ Git ile Adım Adım İlerleme (Zaman Makinesi)
+
+Bu eğitim reposu adım adım inşa edilmiştir. Her adımdaki kod durumunu görmek için Git etiketlerini (Tags) kullanabilirsiniz.
+
+* **Geçmişe Gitmek (Adım 1'e dönmek):**
+  ```bash
+  git checkout step_1
+  ```
+  *(Not: Git size "Detached HEAD" uyarısı verebilir, bu normaldir. Sadece kodu inceleyebilirsiniz).*
+
+* **Tekrar Günümüze (En son koda) Dönmek:**
+  ```bash
+  git checkout main
+  ```
+
+Eğitimi takip ederken, ilgili adımın kodunu incelemek için terminalden o adıma `checkout` yapabilirsiniz.
+
+---
+
 ## 🗺️ 10 Adımlık Yolculuk
 
 Bu repo sadece bitmiş bir kod değildir, aynı zamanda bir zaman tünelidir. Git tag'lerini kullanarak her adıma gidebilirsiniz:
+
+```mermaid
+graph LR
+    S1[Adım 1 & 2<br/>Temeller] --> S2[Adım 3 & 4<br/>Router & El Sıkışma]
+    S2 --> S3[Adım 5<br/>Ping]
+    S3 --> S4[Adım 6<br/>Resources]
+    S4 --> S5[Adım 7 & 8<br/>Tools]
+    S5 --> S6[Adım 9 & 10<br/>Hata & Paketleme]
+    
+    style S1 fill:#f9f,stroke:#333,stroke-width:2px
+    style S6 fill:#bbf,stroke:#333,stroke-width:2px
+```
+
+Dersleri takip ederken kullanabileceğiniz adımlar:
 
 * **Bölüm 1: Temeller** (Adım 1-3) -> JSON-RPC mesaj yapıları ve Stdio transport katmanı.
 * **Bölüm 2: Yaşam Döngüsü** (Adım 4-5) -> El sıkışma (Initialize) ve Canlılık (Ping) kontrolleri.
