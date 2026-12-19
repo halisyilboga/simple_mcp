@@ -1,4 +1,5 @@
-# Sadece sunucu sınıfını dışarı aktarıyoruz.
-from .server import PrimitiveMCP
+# Sunucu sınıflarını dışarı aktarıyoruz.
+from .server import MCPServer
+from .PrimitiveMCP import PrimitiveMCP
 
-__all__ = ["PrimitiveMCP"]
+__all__ = ["MCPServer", "PrimitiveMCP"]
