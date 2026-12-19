@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 
 def test_package_exports_server_classes():
@@ -14,6 +15,8 @@ def test_simulation_script_still_runs():
     result = subprocess.run(
         [sys.executable, "src/simulation.py"],
         capture_output=True,
+        cwd=Path(__file__).resolve().parents[1],
+        timeout=10,
         text=True,
         check=True,
     )
