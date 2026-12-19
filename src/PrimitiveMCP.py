@@ -95,30 +95,32 @@ class PrimitiveMCP:
             return
 
         # 2. Validation: JSON-RPC 2.0 formatında mı?
+        msg_id = message.get("id")
+        if msg_id is not None and type(msg_id) not in (str, int, float):
+            self._send_error(None, INVALID_REQUEST, "Invalid Request")
+            return
+
         if message.get("jsonrpc") != "2.0":
             logging.error("Invalid Request: 'jsonrpc' versiyonu '2.0' olmalı.")
-            self._send_error(message.get("id"), INVALID_REQUEST, "Invalid Request")
+            self._send_error(msg_id, INVALID_REQUEST, "Invalid Request")
             return
 
         method = message.get("method")
-        msg_id = message.get("id")
-        params = message.get("params")
-        if params is None:
-            params = {}
+        params = message.get("params", {})
 
-        if not method:
-            self._send_error(msg_id, INVALID_REQUEST, "Method alanı eksik.")
+        if not isinstance(method, str) or not method:
+            self._send_error(msg_id, INVALID_REQUEST, "Method alanı eksik veya geçersiz.")
             return
 
         if not isinstance(params, dict):
-            if msg_id is not None:
+            if "id" in message:
                 self._send_error(msg_id, INVALID_PARAMS, "params bir nesne olmalıdır.")
             else:
                 logging.warning("Notification params bir nesne değil, yok sayıldı.")
             return
 
         # 3. Routing (Yönlendirme): Request mi, Notification mı?
-        if msg_id is not None:
+        if "id" in message:
             # ID varsa bu bir REQUEST'tir (Model bizden bir cevap bekliyor)
             logging.info(f"Request yönlendiriliyor: Metot={method}, ID={msg_id}")
             self._handle_request(msg_id, method, params)
@@ -178,9 +180,12 @@ class PrimitiveMCP:
         arguments = params.get("arguments", {})
 
         # 1. Güvenlik Kontrolü: Böyle bir araç kayıtlı mı?
+        if not isinstance(tool_name, str) or not isinstance(arguments, dict):
+            self._send_error(msg_id, INVALID_PARAMS, "Geçersiz araç parametreleri.")
+            return
         if tool_name not in self.tools:
             # -32602 (Geçersiz Parametre) hatası
-            self._send_error(msg_id, -32602, f"Araç bulunamadı: {tool_name}")
+            self._send_error(msg_id, INVALID_PARAMS, f"Araç bulunamadı: {tool_name}")
             return
 
         # 2. Aracı ve fonksiyonu (handler) bul
@@ -310,7 +315,7 @@ class PrimitiveMCP:
         """Adım 6: İstenilen spesifik bir kaynağın içeriğini döner."""
         uri = params.get("uri")
         
-        if uri in self.resources:
+        if isinstance(uri, str) and uri in self.resources:
             content = self.resources[uri]["text"]
             self.send_message({
                 "jsonrpc": "2.0",

@@ -55,25 +55,26 @@ class MCPServer:
             logging.error("Invalid Request: Mesaj bir JSON nesnesi olmalı.")
             return JSONRPCMessage.error(None, INVALID_REQUEST, "Invalid Request")
 
+        msg_id = message.get("id")
+        if msg_id is not None and type(msg_id) not in (str, int, float):
+            return JSONRPCMessage.error(None, INVALID_REQUEST, "Invalid Request")
+
         if message.get("jsonrpc") != "2.0":
-            return JSONRPCMessage.error(message.get("id"), INVALID_REQUEST, "Invalid Request")
+            return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Invalid Request")
             
         method = message.get("method")
-        msg_id = message.get("id")
-        params = message.get("params")
-        if params is None:
-            params = {}
+        params = message.get("params", {})
 
-        if not method:
-            return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Method alanı eksik.")
+        if not isinstance(method, str) or not method:
+            return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Method alanı eksik veya geçersiz.")
 
         if not isinstance(params, dict):
-            if msg_id is None:
+            if "id" not in message:
                 return ""
             return JSONRPCMessage.error(msg_id, INVALID_PARAMS, "params bir nesne olmalıdır.")
 
         # Yönlendirme
-        if msg_id is not None:
+        if "id" in message:
             return self._handle_request(msg_id, method, params)
         else:
             self._handle_notification(method, params)
@@ -149,6 +150,8 @@ class MCPServer:
         
         logging.info(f"Araç çalıştırma isteği: {tool_name} | Parametreler: {arguments}")
         
+        if not isinstance(tool_name, str) or not isinstance(arguments, dict):
+            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, "Geçersiz araç parametreleri.")
         if tool_name not in self.tools:
             return JSONRPCMessage.error(msg_id, INVALID_PARAMS, f"Araç bulunamadı: {tool_name}")
             
