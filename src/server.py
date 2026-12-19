@@ -1,13 +1,22 @@
 import json
 import logging
 import sys
-from protocol import (
-    JSONRPCMessage, 
-    PARSE_ERROR, 
-    INVALID_REQUEST, 
-    METHOD_NOT_FOUND,
-    INVALID_PARAMS
-)
+try:
+    from .protocol import (
+        JSONRPCMessage,
+        PARSE_ERROR,
+        INVALID_REQUEST,
+        METHOD_NOT_FOUND,
+        INVALID_PARAMS
+    )
+except ImportError:  # doğrudan script olarak çalıştırıldığında (ör. src/simulation.py)
+    from protocol import (
+        JSONRPCMessage,
+        PARSE_ERROR,
+        INVALID_REQUEST,
+        METHOD_NOT_FOUND,
+        INVALID_PARAMS
+    )
 
 # ALTIN KURAL: Tüm logları stderr'e yönlendiriyoruz.
 logging.basicConfig(
