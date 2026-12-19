@@ -127,36 +127,6 @@ class PrimitiveMCP:
             logging.info(f"Notification yönlendiriliyor: Metot={method}")
             self._handle_notification(method, params)
 
-    def _handle_request(self, msg_id, method, params):
-        """Cevap bekleyen istekleri (Requests) işler."""
-        
-        # 1. El sıkışma isteği
-        if method == "initialize":
-            self._handle_initialize(msg_id, params)
-            return
-
-        elif not self.is_initialized:
-            self._send_error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
-        
-        # --- YÖNLENDİRMELER (ROUTING) ---
-        elif method == "ping":
-            self._handle_ping(msg_id)
-            
-        elif method == "resources/list":
-            self._handle_resources_list(msg_id)
-            
-        elif method == "resources/read":
-            self._handle_resources_read(msg_id, params)
-
-        elif method == "tools/list":
-            self._handle_tools_list(msg_id)
-        
-        elif method == "tools/call":
-            self._handle_tools_call(msg_id, params)
-        
-        else:
-            self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
-
     def _handle_tools_list(self, msg_id):
         """Adım 7: İstemciye (Client) kullanılabilecek araçların (Tools) menüsünü döner."""
         tools_list = []
@@ -183,7 +153,7 @@ class PrimitiveMCP:
         if method == "initialize":
             self._handle_initialize(msg_id, params)
         elif not self.is_initialized:
-            self._send_error(msg_id, -32600, "Sunucu henüz initialize edilmedi!")
+            self._send_error(msg_id, INVALID_REQUEST, "Sunucu henüz initialize edilmedi!")
             
         elif method == "ping":
             self._handle_ping(msg_id)
@@ -200,7 +170,7 @@ class PrimitiveMCP:
         # ---------------------------------------------
         
         else:
-            self._send_error(msg_id, -32601, f"Desteklenmeyen metot: {method}")
+            self._send_error(msg_id, METHOD_NOT_FOUND, f"Desteklenmeyen metot: {method}")
 
     def _handle_tools_call(self, msg_id, params):
         """Adım 8: Modelin seçtiği aracı çalıştırır ve sonucu döner."""
