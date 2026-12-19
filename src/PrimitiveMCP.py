@@ -89,6 +89,11 @@ class PrimitiveMCP:
             self._send_error(None, PARSE_ERROR, "Parse error")
             return
 
+        if not isinstance(message, dict):
+            logging.error("Invalid Request: Mesaj bir JSON nesnesi olmalı.")
+            self._send_error(None, INVALID_REQUEST, "Invalid Request")
+            return
+
         # 2. Validation: JSON-RPC 2.0 formatında mı?
         if message.get("jsonrpc") != "2.0":
             logging.error("Invalid Request: 'jsonrpc' versiyonu '2.0' olmalı.")
@@ -97,10 +102,19 @@ class PrimitiveMCP:
 
         method = message.get("method")
         msg_id = message.get("id")
-        params = message.get("params", {})
+        params = message.get("params")
+        if params is None:
+            params = {}
 
         if not method:
             self._send_error(msg_id, INVALID_REQUEST, "Method alanı eksik.")
+            return
+
+        if not isinstance(params, dict):
+            if msg_id is not None:
+                self._send_error(msg_id, INVALID_PARAMS, "params bir nesne olmalıdır.")
+            else:
+                logging.warning("Notification params bir nesne değil, yok sayıldı.")
             return
 
         # 3. Routing (Yönlendirme): Request mi, Notification mı?

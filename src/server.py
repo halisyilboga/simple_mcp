@@ -51,15 +51,26 @@ class MCPServer:
             logging.error("Parse Error: Gelen veri geçerli bir JSON değil.")
             return JSONRPCMessage.error(None, PARSE_ERROR, "Parse error")
 
+        if not isinstance(message, dict):
+            logging.error("Invalid Request: Mesaj bir JSON nesnesi olmalı.")
+            return JSONRPCMessage.error(None, INVALID_REQUEST, "Invalid Request")
+
         if message.get("jsonrpc") != "2.0":
             return JSONRPCMessage.error(message.get("id"), INVALID_REQUEST, "Invalid Request")
             
         method = message.get("method")
         msg_id = message.get("id")
-        params = message.get("params", {})
+        params = message.get("params")
+        if params is None:
+            params = {}
 
         if not method:
             return JSONRPCMessage.error(msg_id, INVALID_REQUEST, "Method alanı eksik.")
+
+        if not isinstance(params, dict):
+            if msg_id is None:
+                return ""
+            return JSONRPCMessage.error(msg_id, INVALID_PARAMS, "params bir nesne olmalıdır.")
 
         # Yönlendirme
         if msg_id is not None:
